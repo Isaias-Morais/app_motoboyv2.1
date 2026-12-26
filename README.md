@@ -65,7 +65,13 @@ git clone https://github.com/Isaias-Morais/app_motoboyv2.1.git
 cd app_motoboyv2.1
 ```
 
-2. Crie e ative o ambiente virtual:
+2. Crie um banco vazio no PostgreSQL (recomendado separar um banco para testes):
+
+```sql
+CREATE DATABASE app_motoboy_teste;
+```
+
+3. Crie e ative o ambiente virtual:
 
 - **Linux / macOS:**
 ```bash
@@ -78,27 +84,38 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
-3. Instale as dependências:
+4. Instale as dependências:
 
 ```bash
 pip install -r requirements-dev.txt
 ```
 
-4. Copie `.env.example` para `.env` e ajuste os valores (`SECRET_KEY >= 32 bytes` sem placeholders e `DATABASE_URL`).
-
-5. Aplique as migrações do banco:
+5. Gere uma `SECRET_KEY` forte (`>= 32` bytes):
 
 ```bash
-alembic upgrade head
+python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-6. Inicie a API:
+6. Copie `.env.example` para `.env` e ajuste os valores (`SECRET_KEY` gerada acima, `DATABASE_URL` e `CORS_ALLOWED_ORIGINS`):
+
+- Em desenvolvimento local, se o PostgreSQL não usa SSL, remova `?sslmode=require` do final da `DATABASE_URL` (em `ENVIRONMENT=production`, o SSL é obrigatório).
+- Se a senha do banco contiver caracteres especiais (`@`, `#`, `:`), codifique em formato URL (ex.: `@` → `%40`).
+
+7. Aplique as migrações do banco:
 
 ```bash
-uvicorn backend.app.main:app --reload
+python -m alembic upgrade head
 ```
 
-7. Em outro terminal, sirva o frontend:
+> Use `python -m` para evitar erros de `PATH` no Windows quando a pasta `Scripts` não estiver configurada. Em bancos PostgreSQL antigos com tabelas criadas antes das migrações Alembic, faça backup e confira constraints/`token_version` antes de rodar `python -m alembic stamp head`.
+
+8. Inicie a API:
+
+```bash
+python -m uvicorn backend.app.main:app --reload
+```
+
+9. Em outro terminal, sirva o frontend:
 
 ```bash
 python -m http.server 4173 --directory frontend
@@ -120,7 +137,28 @@ O `docker-compose.yml` sobe:
 - `api`: API FastAPI em `http://127.0.0.1:8000` (healthcheck em `/ready`)
 - `frontend`: arquivos estáticos via Nginx em `http://127.0.0.1:4173`
 
-> Em produção, defina `ENVIRONMENT=production`, uma `SECRET_KEY` forte com pelo menos 32 bytes, `CORS_ALLOWED_ORIGINS` com HTTPS e `DATABASE_URL` contendo `sslmode=require`.
+---
+
+## 🚀 Deploy em Produção
+
+1. **Variáveis de ambiente obrigatórias na API** (nunca versione `.env`):
+   - `ENVIRONMENT=production` (desabilita `/docs`, `/redoc`, `/openapi.json` e a regex de `localhost` no CORS)
+   - `DATABASE_URL=postgresql+psycopg://USUARIO:SENHA@HOST:5432/BANCO?sslmode=require` (`sslmode=require`, `verify-ca` ou `verify-full` é exigido)
+   - `SECRET_KEY` aleatória com pelo menos 32 bytes (sem placeholders)
+   - `CORS_ALLOWED_ORIGINS=https://seu-frontend.com` (apenas origens HTTPS, sem barra final)
+2. **Banco e container da API:**
+   - Execute `alembic upgrade head` como etapa de release/pre-deploy antes de subir a API.
+   - Suba a API com o `Dockerfile` da raiz (usuário não-root, porta `8000`).
+   - Configure healthchecks do provedor em `GET /health` (liveness) e `GET /ready` (readiness).
+3. **Frontend (HTTPS obrigatório):**
+   - Fora de `localhost`/`127.0.0.1`, `frontend/config.js` exige a URL HTTPS da API via meta tag nos HTMLs:
+     ```html
+     <meta name="app-api-base-url" content="https://api.seudominio.com">
+     ```
+     ou definindo `window.APP_API_BASE_URL` antes de carregar `config.js`.
+4. **Proxy reverso e múltiplas réplicas:**
+   - Atrás de proxy reverso (Nginx, Cloudflare, Render, Railway), configure `--proxy-headers --forwarded-allow-ips=<IP_DO_PROXY>` no `uvicorn` para preservar o IP real do cliente no rate limiting.
+   - O rate limiting (`slowapi`) atual usa memória local por processo; ao escalar para mais de uma réplica/worker, configure Redis via `storage_uri` no `Limiter`.
 
 ---
 
@@ -129,8 +167,8 @@ O `docker-compose.yml` sobe:
 ### Lint e testes unitários/integração do backend
 
 ```bash
-ruff check backend
-pytest -v
+python -m ruff check backend
+python -m pytest -v
 ```
 
 ### Testes E2E (Playwright)
@@ -142,6 +180,8 @@ npm install
 npx playwright install chromium
 npm run test:e2e
 ```
+
+> No Windows PowerShell, se a política de execução bloquear `npm.ps1`, use `npm.cmd install`, `npx.cmd playwright install chromium` e `npm.cmd run test:e2e`.
 
 O Playwright sobe automaticamente o frontend estático e uma API isolada em SQLite temporário (aplicando `alembic upgrade head`), removendo o banco temporário ao final.
 
