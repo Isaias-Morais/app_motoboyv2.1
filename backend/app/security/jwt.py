@@ -1,11 +1,11 @@
-import os
-from datetime import datetime, timedelta, timezone
+"""Geração e validação de tokens JWT com PyJWT."""
+
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import jwt
-from dotenv import load_dotenv
 
-load_dotenv()
+from backend.app.core.config import carregar_settings
 
 _PLACEHOLDERS_INSEGUROS = (
     "sua_chave",
@@ -23,7 +23,9 @@ _PLACEHOLDERS_INSEGUROS = (
     "example",
 )
 
-SECRET_KEY = os.getenv("SECRET_KEY", "")
+_settings = carregar_settings()
+
+SECRET_KEY = _settings.secret_key
 if not SECRET_KEY.strip() or len(SECRET_KEY.encode("utf-8")) < 32:
     raise RuntimeError("SECRET_KEY deve ter pelo menos 32 bytes para assinar tokens JWT.")
 if any(placeholder in SECRET_KEY.lower() for placeholder in _PLACEHOLDERS_INSEGUROS):
@@ -31,20 +33,18 @@ if any(placeholder in SECRET_KEY.lower() for placeholder in _PLACEHOLDERS_INSEGU
 
 ALGORITHM = "HS256"
 
-try:
-    ACCESS_TOKEN_TIME = int(os.getenv("ACCESS_TOKEN_TIME", "30"))
-except ValueError as exc:
-    raise RuntimeError("ACCESS_TOKEN_TIME deve ser um número inteiro positivo.") from exc
+ACCESS_TOKEN_TIME = _settings.access_token_time
 if ACCESS_TOKEN_TIME <= 0:
     raise RuntimeError("ACCESS_TOKEN_TIME deve ser maior que zero.")
 
-JWT_ISSUER = os.getenv("JWT_ISSUER", "app-motoboy-api")
-JWT_AUDIENCE = os.getenv("JWT_AUDIENCE", "app-motoboy-client")
+JWT_ISSUER = _settings.jwt_issuer
+JWT_AUDIENCE = _settings.jwt_audience
 
 
 def criar_token(dados: dict) -> str:
+    """Assina um JWT contendo claims padrão (`iat`, `nbf`, `exp`, `jti`, `iss`, `aud`)."""
     dados_copia = dados.copy()
-    agora = datetime.now(timezone.utc)
+    agora = datetime.now(UTC)
     dados_copia.update(
         {
             "iat": agora,
@@ -59,6 +59,7 @@ def criar_token(dados: dict) -> str:
 
 
 def decodificar_token(token: str) -> dict:
+    """Valida assinatura, emissor, audiência e presença das claims obrigatórias."""
     return jwt.decode(
         token,
         SECRET_KEY,

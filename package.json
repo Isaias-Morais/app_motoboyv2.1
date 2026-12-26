@@ -1,6 +1,9 @@
 {
   "name": "app-motoboy-e2e",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test:e2e": "playwright test"
   },

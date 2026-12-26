@@ -1,5 +1,7 @@
+"""Cálculo do relatório consolidado por período em regime de caixa realizado."""
+
 from datetime import date
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -29,11 +31,10 @@ def dashboard_periodo_service(
     data_inicio: date,
     data_fim: date,
 ) -> DashboardPeriodoResponse:
-    """Calcula o relatório por período (`/dashboard/relatorio`) em regime de caixa realizado.
+    """Calcula o relatório por período (`/dashboard/relatorio`) via agregações SQL.
 
-    Soma os ganhos, abastecimentos e manutenções efetivamente registrados no
-    intervalo selecionado, distinto do rateio estimado por média móvel de
-    30 dias utilizado por `/dashboard/resumo`.
+    Limita a janela máxima a `MAX_DIAS_PERIODO` dias para evitar varreduras
+    excessivas e preserva precisão `Decimal` com arredondamento `ROUND_HALF_UP`.
     """
     if data_inicio > data_fim:
         raise HTTPException(
@@ -49,10 +50,10 @@ def dashboard_periodo_service(
 
     moto = busca_moto_ativa_service(session=session, motoboy_id=motoboy_id)
 
-    total_dias, ganhos_bruto, km_rodados = resumir_dias_de_trabalho_periodo(
+    total_dias, ganhos_raw, km_rodados = resumir_dias_de_trabalho_periodo(
         session, moto.id, data_inicio, data_fim
     )
-    ganhos = _para_decimal(ganhos_bruto)
+    ganhos = _para_decimal(ganhos_raw)
     gasto_combustivel = _para_decimal(
         somar_abastecimentos_periodo(session, moto.id, data_inicio, data_fim)
     )
@@ -72,8 +73,16 @@ def dashboard_periodo_service(
         gastos=_arredondar(gastos),
         lucro_liquido=_arredondar(lucro_liquido),
         km_rodados=km_rodados,
-        media_ganhos_por_dia=_arredondar(ganhos / total_dias) if total_dias else Decimal("0.00"),
-        media_gastos_por_dia=_arredondar(gastos / total_dias) if total_dias else Decimal("0.00"),
-        lucro_medio_por_dia=_arredondar(lucro_liquido / total_dias) if total_dias else Decimal("0.00"),
-        custo_por_km=_arredondar(gastos / km_rodados) if km_rodados else Decimal("0.00"),
+        media_ganhos_por_dia=(
+            _arredondar(ganhos / total_dias) if total_dias else Decimal("0.00")
+        ),
+        media_gastos_por_dia=(
+            _arredondar(gastos / total_dias) if total_dias else Decimal("0.00")
+        ),
+        lucro_medio_por_dia=(
+            _arredondar(lucro_liquido / total_dias) if total_dias else Decimal("0.00")
+        ),
+        custo_por_km=(
+            _arredondar(gastos / km_rodados) if km_rodados else Decimal("0.00")
+        ),
     )

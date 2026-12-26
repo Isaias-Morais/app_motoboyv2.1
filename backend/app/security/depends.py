@@ -1,3 +1,5 @@
+"""Dependências de autenticação JWT e fuso horário padrão da aplicação."""
+
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -19,7 +21,11 @@ except ZoneInfoNotFoundError:
     APP_TIMEZONE = timezone(timedelta(hours=-3))
 
 
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> Motoboy:
+    """Autentica o Bearer token, valida `token_version` e retorna o `Motoboy`."""
     try:
         payload = decodificar_token(token)
         user_id = payload.get("sub")
@@ -36,22 +42,22 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
                 detail="Token inválido",
                 headers={"WWW-Authenticate": "Bearer"},
             )
-    except InvalidTokenError:
+    except InvalidTokenError as exc:
         raise HTTPException(
             status_code=401,
             detail="Token inválido",
             headers={"WWW-Authenticate": "Bearer"},
-        )
+        ) from exc
 
     try:
         usuario_id = int(user_id)
         versao_token = int(token_version)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError) as exc:
         raise HTTPException(
             status_code=401,
             detail="Token inválido",
             headers={"WWW-Authenticate": "Bearer"},
-        )
+        ) from exc
 
     usuario = busca_motoboy_id(db, usuario_id)
 
@@ -65,8 +71,11 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     return usuario
 
 
-def get_current_user_id(user:Motoboy = Depends(get_current_user)):
+def get_current_user_id(user: Motoboy = Depends(get_current_user)) -> int:
+    """Retorna o identificador numérico do motoboy autenticado."""
     return user.id
 
+
 def get_data() -> date:
+    """Retorna a data corrente no fuso horário `America/Sao_Paulo`."""
     return datetime.now(APP_TIMEZONE).date()

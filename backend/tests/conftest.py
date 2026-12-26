@@ -14,7 +14,7 @@ os.environ["CORS_ALLOWED_ORIGINS"] = "http://127.0.0.1:4173,http://localhost:417
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -58,14 +58,20 @@ def resetar_rate_limiter() -> Generator[None, None, None]:
 
 @pytest.fixture()
 def db_session() -> Generator[Session, None, None]:
-    Base.metadata.drop_all(bind=TEST_ENGINE)
-    Base.metadata.create_all(bind=TEST_ENGINE)
+    with TEST_ENGINE.begin() as conn:
+        conn.execute(text("PRAGMA foreign_keys=OFF"))
+        Base.metadata.drop_all(bind=conn)
+        Base.metadata.create_all(bind=conn)
+        conn.execute(text("PRAGMA foreign_keys=ON"))
     session = TestingSessionLocal()
     try:
         yield session
     finally:
         session.close()
-        Base.metadata.drop_all(bind=TEST_ENGINE)
+        with TEST_ENGINE.begin() as conn:
+            conn.execute(text("PRAGMA foreign_keys=OFF"))
+            Base.metadata.drop_all(bind=conn)
+            conn.execute(text("PRAGMA foreign_keys=ON"))
 
 
 @pytest.fixture()

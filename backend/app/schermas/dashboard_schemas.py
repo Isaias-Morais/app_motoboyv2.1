@@ -1,3 +1,5 @@
+"""Schemas Pydantic de saída para resumo diário e relatório por período."""
+
 from datetime import date
 from decimal import Decimal
 
@@ -5,6 +7,8 @@ from pydantic import BaseModel, ConfigDict
 
 
 class DashboardBase(BaseModel):
+    """Indicadores básicos de ganhos, custos por km e lucro líquido."""
+
     model_config = ConfigDict(from_attributes=True)
 
     lucro_bruto: Decimal
@@ -15,11 +19,15 @@ class DashboardBase(BaseModel):
 
 
 class DashboardGastoMedio(DashboardBase):
+    """Resposta do resumo diário estimado por média móvel de 30 dias."""
+
     gasto_medio_manutencao: Decimal
     gasto_media_abastecimento: Decimal
 
 
 class DashboardPeriodoResponse(BaseModel):
+    """Resposta do relatório consolidado por período em caixa realizado."""
+
     model_config = ConfigDict(from_attributes=True)
 
     data_inicio: date

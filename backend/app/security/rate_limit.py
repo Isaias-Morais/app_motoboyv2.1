@@ -1,11 +1,12 @@
-import os
+"""Configuração do rate limiter HTTP baseado em SlowAPI."""
 
-from dotenv import load_dotenv
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-load_dotenv()
+from backend.app.core.config import carregar_settings
+
+_settings = carregar_settings()
 
 limiter = Limiter(key_func=get_remote_address)
-RATE_LIMIT_AUTH = os.getenv("RATE_LIMIT_AUTH", "10/minute")
-RATE_LIMIT_CREATE = os.getenv("RATE_LIMIT_CREATE", "5/minute")
+RATE_LIMIT_AUTH = _settings.rate_limit_auth
+RATE_LIMIT_CREATE = _settings.rate_limit_create

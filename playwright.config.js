@@ -55,7 +55,7 @@ module.exports = defineConfig({
       timeout: 15_000,
     },
     {
-      command: `python -m uvicorn backend.app.main:app --host ${apiHost} --port ${apiPort}`,
+      command: `python -c "import subprocess, sys; subprocess.check_call([sys.executable, '-m', 'alembic', 'upgrade', 'head']); sys.exit(subprocess.call([sys.executable, '-m', 'uvicorn', 'backend.app.main:app', '--host', '${apiHost}', '--port', '${apiPort}']))"`,
       url: `${apiParsed.origin}/`,
       reuseExistingServer: !process.env.CI,
       timeout: 20_000,

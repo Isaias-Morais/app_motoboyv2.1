@@ -1,20 +1,29 @@
-from backend.app.models.dia_de_trabalho_model import Dia_de_trabalho
-from sqlalchemy import case, func
-from sqlalchemy.orm import Session
+"""Consultas e agregações de persistência para `Dia_de_trabalho`."""
+
 from datetime import date
 
+from sqlalchemy import case, func
+from sqlalchemy.orm import Session
 
-def listar_dia_de_trabalho(session:Session,moto_id:int):
-    historico_dia_de_trabalho = session.query(
-        Dia_de_trabalho
-    ).filter(
-        Dia_de_trabalho.moto_id == moto_id
-    ).all()
-
-    return historico_dia_de_trabalho
+from backend.app.models.dia_de_trabalho_model import Dia_de_trabalho
 
 
-def listar_dias_de_trabalho_periodo(session: Session, moto_id: int, data_inicio: date, data_fim: date):
+def listar_dia_de_trabalho(session: Session, moto_id: int) -> list[Dia_de_trabalho]:
+    """Lista todo o histórico de dias trabalhados da moto."""
+    return (
+        session.query(Dia_de_trabalho)
+        .filter(Dia_de_trabalho.moto_id == moto_id)
+        .all()
+    )
+
+
+def listar_dias_de_trabalho_periodo(
+    session: Session,
+    moto_id: int,
+    data_inicio: date,
+    data_fim: date,
+) -> list[Dia_de_trabalho]:
+    """Lista dias trabalhados da moto no intervalo inclusivo de datas."""
     return (
         session.query(Dia_de_trabalho)
         .filter(
@@ -33,6 +42,7 @@ def resumir_dias_de_trabalho_periodo(
     data_inicio: date,
     data_fim: date,
 ):
+    """Agrega via SQL total de dias, ganhos brutos e quilometragem no período."""
     total_dias, ganhos, km_rodados = (
         session.query(
             func.count(Dia_de_trabalho.id),
@@ -62,34 +72,36 @@ def resumir_dias_de_trabalho_periodo(
     return int(total_dias), ganhos, int(km_rodados)
 
 
+def buscar_dia_de_trabalho_data(
+    session: Session,
+    moto_id: int,
+    data: date,
+) -> Dia_de_trabalho | None:
+    """Busca o dia trabalhado da moto na data especificada."""
+    return (
+        session.query(Dia_de_trabalho)
+        .filter(
+            Dia_de_trabalho.moto_id == moto_id,
+            Dia_de_trabalho.data_trabalhada == data,
+        )
+        .first()
+    )
 
-def buscar_dia_de_trabalho_data(session:Session,moto_id:int,data:date):
-    dia_de_trabalho = session.query(
-        Dia_de_trabalho
-    ).filter(
-        Dia_de_trabalho.moto_id == moto_id,
-        Dia_de_trabalho.data_trabalhada == data
-    ).first()
 
-    if not dia_de_trabalho:
-        return None
-
-    return dia_de_trabalho
-
-
-
-def buscar_dia_de_trabalho_id(session:Session,moto_id:int,id:int):
-    dia_de_trabalho = session.query(
-        Dia_de_trabalho
-    ).filter(
-        Dia_de_trabalho.moto_id == moto_id,
-        Dia_de_trabalho.id == id
-    ).first()
-
-    if not dia_de_trabalho:
-        return None
-
-    return dia_de_trabalho
+def buscar_dia_de_trabalho_id(
+    session: Session,
+    moto_id: int,
+    id: int,
+) -> Dia_de_trabalho | None:
+    """Busca um dia trabalhado pelo ID restrito à moto informada."""
+    return (
+        session.query(Dia_de_trabalho)
+        .filter(
+            Dia_de_trabalho.moto_id == moto_id,
+            Dia_de_trabalho.id == id,
+        )
+        .first()
+    )
 
 
 def buscar_quilometragem_dia_de_trabalho_posterior(
@@ -98,7 +110,8 @@ def buscar_quilometragem_dia_de_trabalho_posterior(
     data: date,
     *,
     excluir_id: int | None = None,
-):
+) -> Dia_de_trabalho | None:
+    """Retorna o primeiro dia trabalhado posterior à data informada."""
     query = session.query(Dia_de_trabalho).filter(
         Dia_de_trabalho.moto_id == moto_id,
         Dia_de_trabalho.data_trabalhada > data,
@@ -119,7 +132,8 @@ def buscar_quilometragem_dia_de_trabalho_anterior(
     data: date,
     *,
     excluir_id: int | None = None,
-):
+) -> Dia_de_trabalho | None:
+    """Retorna o dia trabalhado mais recente anterior à data informada."""
     query = session.query(Dia_de_trabalho).filter(
         Dia_de_trabalho.moto_id == moto_id,
         Dia_de_trabalho.data_trabalhada < data,
@@ -138,34 +152,9 @@ def buscar_maior_quilometragem_dia_de_trabalho(
     session: Session,
     moto_id: int,
 ) -> int | None:
+    """Retorna a maior quilometragem final registrada nos dias trabalhados."""
     return (
         session.query(func.max(Dia_de_trabalho.quilometragem_final))
         .filter(Dia_de_trabalho.moto_id == moto_id)
         .scalar()
     )
-
-
-def buscar_ultima_quilometragem_ate_data(
-    session,
-    moto_id: int,
-    data: date,
-):
-    dia_anterior = (
-        session.query(Dia_de_trabalho)
-        .filter(
-            Dia_de_trabalho.moto_id == moto_id,
-            Dia_de_trabalho.data_trabalhada < data,
-        )
-        .order_by(
-            Dia_de_trabalho.data_trabalhada.desc(),
-            Dia_de_trabalho.id.desc(),
-        )
-        .first()
-    )
-
-    if not dia_anterior:
-        return None
-
-    return dia_anterior.quilometragem_final
-
-

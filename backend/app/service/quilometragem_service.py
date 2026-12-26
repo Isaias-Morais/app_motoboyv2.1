@@ -1,26 +1,30 @@
+"""Regras cronológicas de validação, atualização e recálculo de hodômetro."""
+
 from datetime import date
+
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
-from backend.app.models.moto_model import Moto
+
 from backend.app.models.abastecimento_model import Abastecimento
 from backend.app.models.dia_de_trabalho_model import Dia_de_trabalho
 from backend.app.models.manutencao_model import Manutencao
-from backend.app.repository.base_repository import atualizar_objeto
-from backend.app.repository.manutencao_repository import (
-    buscar_maior_quilometragem_manutencao,
-    buscar_quilometragem_manutencao_anterior,
-    buscar_quilometragem_manutencao_posterior,
-)
+from backend.app.models.moto_model import Moto
 from backend.app.repository.abastecimento_repository import (
     buscar_maior_quilometragem_abastecimento,
     buscar_quilometragem_abastecimento_anterior,
     buscar_quilometragem_abastecimento_posterior,
 )
+from backend.app.repository.base_repository import atualizar_objeto
 from backend.app.repository.dia_de_trabalho_repositorio import (
     buscar_dia_de_trabalho_data,
     buscar_maior_quilometragem_dia_de_trabalho,
     buscar_quilometragem_dia_de_trabalho_anterior,
     buscar_quilometragem_dia_de_trabalho_posterior,
+)
+from backend.app.repository.manutencao_repository import (
+    buscar_maior_quilometragem_manutencao,
+    buscar_quilometragem_manutencao_anterior,
+    buscar_quilometragem_manutencao_posterior,
 )
 from backend.app.schermas.moto_scherma import MotoKmUpdate
 
@@ -33,19 +37,20 @@ def quilometragem_anterior(
     excluir_tipo: str | None = None,
     excluir_id: int | None = None,
 ):
-    registro_manutencao_anter: Manutencao | None = buscar_quilometragem_manutencao_anterior(
+    """Retorna o registro cronológico imediatamente anterior à data informada."""
+    registro_manutencao_anter = buscar_quilometragem_manutencao_anterior(
         session=session,
         data=data,
         moto_id=moto_id,
         excluir_id=excluir_id if excluir_tipo == "manutencao" else None,
     )
-    registro_abastecimento_anter: Abastecimento | None = buscar_quilometragem_abastecimento_anterior(
+    registro_abastecimento_anter = buscar_quilometragem_abastecimento_anterior(
         session=session,
         data=data,
         moto_id=moto_id,
         excluir_id=excluir_id if excluir_tipo == "abastecimento" else None,
     )
-    registro_dia_anter: Dia_de_trabalho | None = buscar_quilometragem_dia_de_trabalho_anterior(
+    registro_dia_anter = buscar_quilometragem_dia_de_trabalho_anterior(
         session=session,
         data=data,
         moto_id=moto_id,
@@ -53,7 +58,6 @@ def quilometragem_anterior(
     )
 
     registros_anter = []
-
     if registro_manutencao_anter:
         registros_anter.append(
             (
@@ -63,7 +67,6 @@ def quilometragem_anterior(
                 registro_manutencao_anter,
             )
         )
-
     if registro_abastecimento_anter:
         registros_anter.append(
             (
@@ -73,7 +76,6 @@ def quilometragem_anterior(
                 registro_abastecimento_anter,
             )
         )
-
     if registro_dia_anter:
         registros_anter.append(
             (
@@ -86,7 +88,6 @@ def quilometragem_anterior(
 
     if not registros_anter:
         return None
-
     return max(registros_anter, key=lambda x: (x[0], x[1], x[2]))[3]
 
 
@@ -98,19 +99,20 @@ def quilometragem_posterior(
     excluir_tipo: str | None = None,
     excluir_id: int | None = None,
 ):
-    registro_manutencao_poster: Manutencao | None = buscar_quilometragem_manutencao_posterior(
+    """Retorna o registro cronológico imediatamente posterior à data informada."""
+    registro_manutencao_poster = buscar_quilometragem_manutencao_posterior(
         session=session,
         data=data,
         moto_id=moto_id,
         excluir_id=excluir_id if excluir_tipo == "manutencao" else None,
     )
-    registro_abastecimento_poster: Abastecimento | None = buscar_quilometragem_abastecimento_posterior(
+    registro_abastecimento_poster = buscar_quilometragem_abastecimento_posterior(
         session=session,
         data=data,
         moto_id=moto_id,
         excluir_id=excluir_id if excluir_tipo == "abastecimento" else None,
     )
-    registro_dia_poster: Dia_de_trabalho | None = buscar_quilometragem_dia_de_trabalho_posterior(
+    registro_dia_poster = buscar_quilometragem_dia_de_trabalho_posterior(
         session=session,
         data=data,
         moto_id=moto_id,
@@ -118,7 +120,6 @@ def quilometragem_posterior(
     )
 
     registros_poster = []
-
     if registro_manutencao_poster:
         registros_poster.append(
             (
@@ -128,7 +129,6 @@ def quilometragem_posterior(
                 registro_manutencao_poster,
             )
         )
-
     if registro_abastecimento_poster:
         registros_poster.append(
             (
@@ -138,7 +138,6 @@ def quilometragem_posterior(
                 registro_abastecimento_poster,
             )
         )
-
     if registro_dia_poster:
         registros_poster.append(
             (
@@ -151,7 +150,6 @@ def quilometragem_posterior(
 
     if not registros_poster:
         return None
-
     return min(registros_poster, key=lambda x: (x[0], x[1], x[2]))[3]
 
 
@@ -164,7 +162,8 @@ def validacao_quilometregem(
     km_inicial: int | None = None,
     excluir_tipo: str | None = None,
     excluir_id: int | None = None,
-):
+) -> bool:
+    """Valida coerência da quilometragem contra registros anteriores, posteriores e da mesma data."""
     registro_anterior = quilometragem_anterior(
         moto_id=moto_id,
         data=data,
@@ -233,6 +232,7 @@ def recalcular_quilometragem_moto(
     *,
     commit: bool = True,
 ) -> Moto:
+    """Atualiza o hodômetro da moto com o maior valor encontrado no histórico."""
     maior_dia = buscar_maior_quilometragem_dia_de_trabalho(
         session=session, moto_id=moto.id
     )
@@ -266,25 +266,21 @@ def atualizar_quilometragem_service(
     session: Session,
     *,
     commit: bool = True,
-):
-
+) -> Moto:
+    """Incrementa o hodômetro da moto quando `km_nova` for maior que o valor atual."""
     if km_nova < moto.quilometragem:
         raise HTTPException(
             status_code=400,
-            detail="A quilometragem não pode ser menor que a quilometragem atual da moto."
+            detail="A quilometragem não pode ser menor que a quilometragem atual da moto.",
         )
 
     if km_nova == moto.quilometragem:
         return moto
 
-    quilometragem = MotoKmUpdate(
-        quilometragem = km_nova
-    )
-
     return atualizar_objeto(
         session=session,
         objeto=moto,
-        dados=quilometragem,
+        dados=MotoKmUpdate(quilometragem=km_nova),
         campos_permitidos={"quilometragem"},
         commit=commit,
     )

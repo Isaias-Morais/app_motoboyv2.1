@@ -1,4 +1,7 @@
+"""Base declarativa compartilhada pelos modelos SQLAlchemy."""
+
 from sqlalchemy.orm import DeclarativeBase
 
+
 class Base(DeclarativeBase):
-    pass
+    """Classe base para mapeamento ORM das tabelas da aplicação."""

@@ -1,244 +1,156 @@
 # 🚀 App Motoboy V2
 
-Aplicação desenvolvida em **Python + FastAPI** para ajudar motoboys a controlarem **ganhos reais**, **custos por km**, **manutenção da moto** e **lucro líquido diário/mensal**.
-
-O projeto começou como uma aplicação local em Python e evoluiu para uma **API REST completa**, utilizando banco de dados relacional, autenticação e arquitetura em camadas.
-
-Projeto desenvolvido com foco em **aprendizado prático**, organização de código e criação de uma solução próxima de um produto real.
+Aplicação full-stack (**FastAPI + PostgreSQL + Frontend PWA**) para ajudar motoboys a controlarem **ganhos reais**, **custos por km**, **abastecimentos**, **manutenções** e **lucro líquido diário/mensal**.
 
 ---
 
-## 🌐 API
+## 🧱 Tecnologias e Arquitetura
 
-A API não está publicada no momento. Para usá-la localmente, inicie o backend; a API ficará disponível em `http://127.0.0.1:8000` e a documentação Swagger em `http://127.0.0.1:8000/docs`.
+- **Backend:** Python 3.12+, FastAPI, SQLAlchemy 2, Alembic, Pydantic Settings, PyJWT, Argon2 (`argon2-cffi`), SlowAPI, Uvicorn
+- **Banco de Dados:** PostgreSQL 16 (suporte a SQLite apenas em testes isolados/E2E)
+- **Frontend:** HTML5, CSS3, JavaScript puro, PWA com Service Worker e configuração de API por ambiente (`frontend/config.js`)
+- **Qualidade e CI:** `pytest`, `ruff`, Playwright (Chromium), GitHub Actions, Docker & Docker Compose
 
----
+Estrutura atual do repositório:
 
-## 🎯 Objetivo do Projeto
-
-Criar uma solução para que motoboys possam:
-
-* Registrar ganhos diários
-* Controlar quilometragem rodada
-* Registrar abastecimentos
-* Registrar manutenções da moto
-* Calcular custos operacionais
-* Analisar lucro líquido
-* Acompanhar indicadores financeiros
-
----
-
-## 🧱 Tecnologias Utilizadas
-
-### Backend
-
-* Python 3
-* FastAPI
-* SQLAlchemy ORM
-* Pydantic
-* Uvicorn
-* JWT Authentication
-
-### Banco de Dados
-
-* PostgreSQL
-* SQL
-
-### Frontend
-
-* HTML5
-* CSS3
-* JavaScript sem framework
-* PWA com Service Worker
-* Playwright e Chromium para testes ponta a ponta
-
-### Arquitetura
-
-* Programação Orientada a Objetos (POO)
-* Arquitetura em camadas
-
-Estrutura:
-
-```
-models/
-schemas/
-repositories/
-services/
-routers/
-validators/
-database/
-security/
+```text
+backend/
+  alembic/          # Migrações versionadas do banco de dados
+  app/
+    core/           # Settings (pydantic-settings) e logging JSON com request_id
+    database/       # Base declarativa, engine (pool/SSL fail-fast), session e get_db
+    models/         # Modelos ORM com FKs, checks, índices compostos e timestamps
+    repository/     # Camada de acesso a dados e agregações SQL
+    routers/        # Endpoints FastAPI REST
+    schermas/       # Schemas Pydantic (validação de entrada e saída)
+    security/       # Argon2/bcrypt legado, PyJWT, auth Bearer e rate limit
+    service/        # Regras de negócio, atomicidade e cronologia de hodômetro
+    main.py         # Lifespan, CORS, headers de segurança, /health e /ready
+  tests/            # Suíte automatizada pytest isolada
+frontend/           # Aplicação web/PWA estática
+e2e/                # Testes ponta a ponta com Playwright
 ```
 
 ---
 
-## ⚙️ Funcionalidades Atuais
+## 🧮 Lógica de Cálculo Financeiro
 
-### Cadastro e gerenciamento
+Os cálculos usam precisão `Decimal` com arredondamento `ROUND_HALF_UP`:
 
-✅ Cadastro de motoboy  
-✅ Cadastro de moto vinculada ao motoboy  
-✅ Autenticação com JWT  
-
-### Controle financeiro
-
-✅ Registro de abastecimentos  
-✅ Registro de manutenções  
-✅ Registro de dias trabalhados  
-
-### Dashboard
-
-✅ Quilometragem diária  
-✅ Ganho bruto  
-✅ Custos com combustível  
-✅ Custos com manutenção  
-✅ Custo médio por km  
-✅ Lucro líquido  
+- **Resumo diário (`GET /dashboard/resumo`) — rateio estimado (média móvel de 30 dias):**
+  - `custo_por_km = gastos dos últimos 30 dias / km rodados nos últimos 30 dias`
+  - `lucro_liquido = ganho_bruto_dia - (km_dia × custo_por_km)`
+- **Relatório por período (`GET /dashboard/relatorio`) — caixa realizado (máx. 366 dias):**
+  - Agregado diretamente em SQL (`SUM`/`COUNT`/`CASE`)
+  - `lucro_liquido = soma dos ganhos - (soma de abastecimentos + soma de manutenções)`
 
 ---
 
-## 🧮 Lógica de Cálculo
+## 🩺 Observabilidade e Healthchecks
 
-A API oferece duas visões financeiras complementares, com precisão decimal (`Decimal` com arredondamento `ROUND_HALF_UP`):
-
-### Quilometragem rodada
-
-```
-KM rodado = KM final - KM inicial
-```
-
-### Resumo diário (`GET /dashboard/resumo`) — rateio estimado (média móvel de 30 dias)
-
-Usa **rateio estimado** com base na média móvel dos últimos **30 dias** até a data de referência (hoje em `America/Sao_Paulo`, ou a query `?data=AAAA-MM-DD`):
-
-```
-custo por km = gastos dos últimos 30 dias / km rodados nos últimos 30 dias
-lucro líquido estimado = ganho bruto do dia - (km do dia × custo por km)
-```
-
-### Relatório por período (`GET /dashboard/relatorio`) — caixa realizado
-
-Usa **caixa realizado** com base exclusivamente nos registros efetuados dentro do intervalo selecionado:
-
-```
-lucro líquido realizado = soma dos ganhos - (soma de abastecimentos + soma de manutenções)
-```
+- **Logs estruturados JSON** com `request_id` (`X-Request-ID`), método, rota, status HTTP e duração (`duration_ms`).
+- **`GET /health`** *(liveness)*: retorna `200 {"status": "ok"}`.
+- **`GET /ready`** *(readiness)*: executa `SELECT 1` no banco; retorna `200 {"status": "ready"}` ou `503` se o banco estiver indisponível.
 
 ---
 
-## ▶️ Como Executar Localmente
+## ▶️ Como Executar Localmente (Sem Docker)
 
-Clone o projeto:
+**Pré-requisitos:** Python `>=3.12`, PostgreSQL `>=16` e Node.js `>=20` (para E2E).
+
+1. Clone e acesse o repositório:
 
 ```bash
 git clone https://github.com/Isaias-Morais/app_motoboyv2.1.git
-```
-
-Entre na pasta:
-
-```bash
 cd app_motoboyv2.1
 ```
 
-Crie o ambiente virtual:
+2. Crie e ative o ambiente virtual:
 
+- **Linux / macOS:**
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+- **Windows (PowerShell):**
+```powershell
 python -m venv .venv
+.venv\Scripts\Activate.ps1
 ```
 
-Ative o ambiente:
-
-Windows:
+3. Instale as dependências:
 
 ```bash
-.venv\Scripts\activate
+pip install -r requirements-dev.txt
 ```
 
-Instale as dependências:
+4. Copie `.env.example` para `.env` e ajuste os valores (`SECRET_KEY >= 32 bytes` sem placeholders e `DATABASE_URL`).
+
+5. Aplique as migrações do banco:
 
 ```bash
-pip install -r requirements.txt
+alembic upgrade head
 ```
 
-Configure as variáveis de ambiente:
-
-Crie um arquivo `.env` na raiz do projeto e configure `DATABASE_URL` com a conexão PostgreSQL e `SECRET_KEY` com um valor aleatório de pelo menos 32 bytes. A API rejeita inicialização se a chave JWT estiver ausente ou curta. Opcionalmente, defina `CORS_ALLOWED_ORIGINS` como uma lista separada por vírgulas com as origens permitidas do frontend. Para validar mudanças, prefira um banco local separado do banco com seus dados reais. Exemplo de formato (substitua pelos dados do seu PostgreSQL):
-
-```env
-DATABASE_URL=postgresql+psycopg://usuario:senha@127.0.0.1:5432/app_motoboy_teste
-SECRET_KEY=coloque_aqui_uma_chave_aleatoria_com_pelo_menos_32_bytes
-```
-
-Execute:
+6. Inicie a API:
 
 ```bash
 uvicorn backend.app.main:app --reload
 ```
 
-### Testar o frontend manualmente
-
-Com a API rodando no primeiro terminal, abra um segundo terminal na raiz do projeto e sirva os arquivos estáticos:
+7. Em outro terminal, sirva o frontend:
 
 ```bash
 python -m http.server 4173 --directory frontend
 ```
 
-Abra `http://127.0.0.1:4173/login.html` no navegador. Crie uma conta de teste, entre, cadastre uma moto e percorra as telas de registro, gastos, dashboard e relatório. O frontend usa a API local em `http://127.0.0.1:8000` por padrão. Use dados de teste e um banco separado para não misturar esses registros aos dados reais.
+Acesse `http://127.0.0.1:4173/login.html`. Em desenvolvimento, a documentação interativa fica em `http://127.0.0.1:8000/docs` (desabilitada em `ENVIRONMENT=production`).
 
-### Teste local ponta a ponta
+---
 
-Com o PostgreSQL local preparado e o `.env` apontando para o banco de teste, abra um terminal na raiz do projeto e inicie a API:
+## 🐳 Executar com Docker Compose
 
 ```bash
-uvicorn backend.app.main:app --reload
+docker compose up --build
 ```
 
-Confirme que `http://127.0.0.1:8000/docs` abre. Em outro terminal, na raiz do projeto, instale as dependências JavaScript e o Chromium do Playwright uma vez:
+O `docker-compose.yml` sobe:
+- `db`: PostgreSQL 16 com healthcheck
+- `migrate`: executa `alembic upgrade head`
+- `api`: API FastAPI em `http://127.0.0.1:8000` (healthcheck em `/ready`)
+- `frontend`: arquivos estáticos via Nginx em `http://127.0.0.1:4173`
+
+> Em produção, defina `ENVIRONMENT=production`, uma `SECRET_KEY` forte com pelo menos 32 bytes, `CORS_ALLOWED_ORIGINS` com HTTPS e `DATABASE_URL` contendo `sslmode=require`.
+
+---
+
+## ✅ Testes e Qualidade
+
+### Lint e testes unitários/integração do backend
+
+```bash
+ruff check backend
+pytest -v
+```
+
+### Testes E2E (Playwright)
+
+Requer Node.js `>=20`:
 
 ```bash
 npm install
 npx playwright install chromium
-```
-
-Com a API ainda rodando, execute:
-
-```bash
 npm run test:e2e
 ```
 
-O teste inicia automaticamente o servidor estático do frontend em `http://127.0.0.1:4173`, cria uma conta com e-mail aleatório e percorre cadastro, login, moto, trabalho, abastecimento, manutenção, dashboard e relatório. Os registros criados ficam no banco configurado em `DATABASE_URL`; por isso, aponte para um banco de teste separado quando quiser manter seus dados reais intactos. O teste não apaga esses registros.
-
-Para usar outros endereços, configure `E2E_API_URL` e `E2E_BASE_URL` antes de executar o teste.
+O Playwright sobe automaticamente o frontend estático e uma API isolada em SQLite temporário (aplicando `alembic upgrade head`), removendo o banco temporário ao final.
 
 ---
 
-## 🛣️ Próximos Passos
+## 📄 Licença
 
-* Melhorar a experiência mobile e o uso offline
-* Melhorar relatórios financeiros
-* Adicionar gráficos
-* Implementar notificações
-* Ampliar os testes automatizados para cenários de erro e segurança
-
----
-
-## 🧠 Aprendizados
-
-Este projeto ajudou a consolidar conhecimentos em:
-
-* Desenvolvimento de APIs REST
-* FastAPI na prática
-* Banco de dados relacional
-* SQLAlchemy ORM
-* Autenticação JWT
-* Organização de código
-* Separação de responsabilidades
-* Desenvolvimento orientado a problemas reais
-
----
+Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
 
 ## 👊 Autor
 
-Projeto desenvolvido por **Isaias Morais**, estudante de programação com foco em **Backend Python**.
-
-A ideia do projeto nasceu de uma necessidade real do dia a dia de motoboys, buscando transformar um problema financeiro comum em uma solução utilizando tecnologia.
+Desenvolvido por **Isaias Morais**.
