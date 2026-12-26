@@ -13,8 +13,8 @@ router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
 @router.get("/relatorio", response_model=DashboardPeriodoResponse)
 def dashboard_relatorio_periodo(
-    data_inicio: date = Query(..., description="Data inicial no formato AAAA-MM-DD"),
-    data_fim: date = Query(..., description="Data final no formato AAAA-MM-DD"),
+    data_inicio: date = Query(..., description="Data inicial no formato AAAA-MM-DD (período máximo de 366 dias)"),
+    data_fim: date = Query(..., description="Data final no formato AAAA-MM-DD (período máximo de 366 dias)"),
     motoboy_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ):

@@ -46,6 +46,23 @@ def listar_abastecimentos_periodo(session: Session, moto_id: int, data_inicio: d
         .all()
     )
 
+
+def somar_abastecimentos_periodo(
+    session: Session,
+    moto_id: int,
+    data_inicio: date,
+    data_fim: date,
+):
+    return (
+        session.query(func.coalesce(func.sum(Abastecimento.valor), 0))
+        .filter(
+            Abastecimento.moto_id == moto_id,
+            Abastecimento.data_abastecimento >= data_inicio,
+            Abastecimento.data_abastecimento <= data_fim,
+        )
+        .scalar()
+    )
+
 def historico_abastecimentos_recentes(session:Session,moto_id:int,quantidade:int,data:date):
 
     abastecimentos = session.query(

@@ -42,6 +42,23 @@ def listar_manutencoes_periodo(session: Session, moto_id: int, data_inicio: date
     )
 
 
+def somar_manutencoes_periodo(
+    session: Session,
+    moto_id: int,
+    data_inicio: date,
+    data_fim: date,
+):
+    return (
+        session.query(func.coalesce(func.sum(Manutencao.valor), 0))
+        .filter(
+            Manutencao.moto_id == moto_id,
+            Manutencao.data_manutencao >= data_inicio,
+            Manutencao.data_manutencao <= data_fim,
+        )
+        .scalar()
+    )
+
+
 def buscar_quilometragem_manutencao_posterior(
     session: Session,
     moto_id: int,

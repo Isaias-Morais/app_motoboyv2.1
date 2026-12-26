@@ -1,19 +1,23 @@
-from fastapi import APIRouter, Depends
-from backend.app.schermas.moto_scherma import MotoResponse
+from fastapi import APIRouter, Depends, Request
+
 from backend.app.database.db import get_db
+from backend.app.schermas.moto_scherma import MotoResponse
 from backend.app.schermas.motoboy_scherma import MotoboyMotoUpdate, MotoboyResponse
-from backend.app.service.motoboy_service import *
 from backend.app.security.depends import get_current_user, get_current_user_id
+from backend.app.security.rate_limit import RATE_LIMIT_AUTH, RATE_LIMIT_CREATE, limiter
+from backend.app.service.motoboy_service import *
 
 router = APIRouter(prefix="/Motoboy",tags=["Motoboy"])
 
 @router.post('/create',response_model=MotoboyResponse)
-def cria_motoboy(motoboy:MotoboyCreate,session:Session=Depends(get_db)):
+@limiter.limit(RATE_LIMIT_CREATE)
+def cria_motoboy(request: Request, motoboy:MotoboyCreate,session:Session=Depends(get_db)):
     return registrar_motoboy(session=session,motoboy=motoboy)
 
 
 @router.post('/auth')
-def loginUser(data: OAuth2PasswordRequestForm = Depends(),db:Session=Depends(get_db)):
+@limiter.limit(RATE_LIMIT_AUTH)
+def loginUser(request: Request, data: OAuth2PasswordRequestForm = Depends(),db:Session=Depends(get_db)):
     resultado =  login_user(data,session=db)
     return resultado
 

@@ -1,5 +1,5 @@
 from backend.app.models.dia_de_trabalho_model import Dia_de_trabalho
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 from datetime import date
 
@@ -25,6 +25,41 @@ def listar_dias_de_trabalho_periodo(session: Session, moto_id: int, data_inicio:
         .order_by(Dia_de_trabalho.data_trabalhada.asc())
         .all()
     )
+
+
+def resumir_dias_de_trabalho_periodo(
+    session: Session,
+    moto_id: int,
+    data_inicio: date,
+    data_fim: date,
+):
+    total_dias, ganhos, km_rodados = (
+        session.query(
+            func.count(Dia_de_trabalho.id),
+            func.coalesce(func.sum(Dia_de_trabalho.ganho_bruto), 0),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            Dia_de_trabalho.quilometragem_final
+                            > Dia_de_trabalho.quilometragem_inicial,
+                            Dia_de_trabalho.quilometragem_final
+                            - Dia_de_trabalho.quilometragem_inicial,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+        )
+        .filter(
+            Dia_de_trabalho.moto_id == moto_id,
+            Dia_de_trabalho.data_trabalhada >= data_inicio,
+            Dia_de_trabalho.data_trabalhada <= data_fim,
+        )
+        .one()
+    )
+    return int(total_dias), ganhos, int(km_rodados)
 
 
 

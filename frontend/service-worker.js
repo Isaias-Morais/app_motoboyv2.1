@@ -1,4 +1,4 @@
-const CACHE_NAME = "app-motoboy-shell-v5";
+const CACHE_NAME = "app-motoboy-shell-v6";
 
 const APP_SHELL = [
     "./",
@@ -13,6 +13,7 @@ const APP_SHELL = [
     "offline.html",
     "manifest.webmanifest",
     "css/style.css",
+    "config.js",
     "js/app.js",
     "js/login.js",
     "js/cadastro.js",

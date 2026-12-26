@@ -4,10 +4,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.models.motoboy_model import Motoboy
-from backend.app.repository.base_repository import salvar_objeto, atualizar_objeto
+from backend.app.repository.base_repository import atualizar_objeto, salvar_objeto
 from backend.app.repository.moto_repository import busca_moto
-from backend.app.security.hash import DUMMY_HASH, gerar_hash, verificar_senha
-from backend.app.security.jwt import criar_token
 from backend.app.repository.motoboy_repository import (
     busca_motoboy_id,
     consultar_motoboy_email,
@@ -18,6 +16,13 @@ from backend.app.schermas.motoboy_scherma import (
     MotoboyPassUpdate,
     MotoboyUpdate,
 )
+from backend.app.security.hash import (
+    DUMMY_HASH,
+    gerar_hash,
+    precisa_rehash,
+    verificar_senha,
+)
+from backend.app.security.jwt import criar_token
 
 
 def registrar_motoboy(session:Session,motoboy:MotoboyCreate):
@@ -71,7 +76,16 @@ def login_user(user: OAuth2PasswordRequestForm,session:Session):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = criar_token({'sub': str(usuario.id)})
+    if precisa_rehash(usuario.senha):
+        usuario.senha = gerar_hash(user.password)
+        try:
+            session.commit()
+            session.refresh(usuario)
+        except Exception:
+            session.rollback()
+            raise
+
+    token = criar_token({"sub": str(usuario.id), "tv": usuario.token_version})
     return {
         "access_token": token,
         "token_type": "bearer"
@@ -162,6 +176,7 @@ def atualizar_senha_motoboy_service(session:Session,motoboy_id:int,motoboy_updat
         )
 
     motoboy.senha = gerar_hash(motoboy_update.senha_nova)
+    motoboy.token_version = (motoboy.token_version or 0) + 1
 
     try:
         session.commit()
