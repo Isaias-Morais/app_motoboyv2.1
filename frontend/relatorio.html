@@ -1,1 +1,137 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#0b0b0b"><meta name="mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="img/pwa-icon.svg"><title>Relatório | APP MOTOBOY</title><link rel="stylesheet" href="css/style.css"></head><body><aside class="sidebar"><a class="logo" href="index.html" aria-label="APP MOTOBOY - início"><img src="img/logo-icon.png" alt="APP MOTOBOY"></a><nav class="menu" aria-label="Navegação principal"><a href="index.html">INÍCIO</a><a href="registrar.html">REGISTRAR</a><a href="gastos.html">GASTOS</a><a href="relatorio.html" aria-current="page">RELATÓRIO</a><a href="minha-moto.html">MINHA MOTO</a></nav><div class="perfil"><span class="avatar" aria-hidden="true">IM</span><div class="perfil-info"><strong>Perfil</strong><small>Plano atual</small></div></div></aside><main><header class="page-header"><div><p class="eyebrow">ANÁLISE</p><h1>Relatório</h1></div><div class="alerta-oleo">🛢️ <span>Troca de óleo em breve</span></div></header><section class="tela-relatorio"><article class="card"><h2>Período</h2><form class="filtros" id="form-relatorio"><div class="campo"><label for="data-inicio">Data inicial</label><input type="date" id="data-inicio" name="data-inicio" required></div><div class="campo"><label for="data-fim">Data final</label><input type="date" id="data-fim" name="data-fim" required></div><button class="button" type="submit" id="btn-relatorio">GERAR RELATÓRIO</button></form><p class="status" id="mensagem-relatorio" role="status" aria-live="polite"></p></article><section class="resumo-relatorio" aria-label="Resumo financeiro"><article class="card metric-card"><small>GANHOS</small><strong id="total-ganhos">R$ 0,00</strong></article><article class="card metric-card"><small>GASTOS</small><strong id="total-gastos">R$ 0,00</strong></article><article class="card metric-card"><small>LUCRO LÍQUIDO</small><strong id="lucro-liquido">R$ 0,00</strong></article><article class="card metric-card"><small>KM RODADOS</small><strong id="km-rodados">0 km</strong></article></section><section class="card"><h2>Resumo do período</h2><div class="lista"><div class="linha-relatorio"><span>Total de dias trabalhados</span><strong id="dias-trabalhados">0 dias</strong></div><div class="linha-relatorio"><span>Média de ganhos por dia</span><strong id="media-ganhos">R$ 0,00</strong></div><div class="linha-relatorio"><span>Média de gastos por dia</span><strong id="media-gastos">R$ 0,00</strong></div><div class="linha-relatorio"><span>Lucro médio por dia</span><strong id="media-lucro">R$ 0,00</strong></div><div class="linha-relatorio"><span>Custo por km</span><strong id="custo-km">R$ 0,00</strong></div></div></section></section></main><script src="js/app.js"></script><script src="js/relatorio.js"></script></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0b0b">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="img/pwa-icon-192.png">
+
+    <title>Relatório | APP MOTOBOY</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <aside class="sidebar">
+        <a class="logo" href="index.html" aria-label="APP MOTOBOY - início">
+            <img src="img/logo-icon.png" alt="APP MOTOBOY">
+        </a>
+
+        <nav class="menu" aria-label="Navegação principal">
+            <a href="index.html">INÍCIO</a>
+            <a href="registrar.html">REGISTRAR</a>
+            <a href="gastos.html">GASTOS</a>
+            <a href="relatorio.html" aria-current="page">RELATÓRIO</a>
+            <a href="minha-moto.html">MINHA MOTO</a>
+        </nav>
+
+        <div class="perfil">
+            <div class="perfil-usuario">
+                <span class="avatar" id="perfil-avatar" aria-hidden="true">--</span>
+                <div class="perfil-info">
+                    <strong id="perfil-nome">Motoboy</strong>
+                    <small>Sessão ativa</small>
+                </div>
+            </div>
+            <button class="button button--secondary btn-logout" id="btn-logout" type="button">SAIR</button>
+        </div>
+    </aside>
+
+    <main>
+        <header class="page-header">
+            <div>
+                <p class="eyebrow">ANÁLISE</p>
+                <h1>Relatório</h1>
+            </div>
+        </header>
+
+        <section class="tela-relatorio">
+            <article class="card">
+                <h2>Período</h2>
+
+                <form class="filtros" id="form-relatorio">
+                    <div class="campo">
+                        <label for="data-inicio">Data inicial</label>
+                        <input type="date" id="data-inicio" name="data-inicio" required>
+                    </div>
+
+                    <div class="campo">
+                        <label for="data-fim">Data final</label>
+                        <input type="date" id="data-fim" name="data-fim" required>
+                    </div>
+
+                    <button class="button" type="submit" id="btn-relatorio">
+                        GERAR RELATÓRIO
+                    </button>
+                </form>
+
+                <p
+                    class="status"
+                    id="mensagem-relatorio"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+            </article>
+
+            <section class="resumo-relatorio" aria-label="Resumo financeiro">
+                <article class="card metric-card">
+                    <small>GANHOS</small>
+                    <strong id="total-ganhos">—</strong>
+                </article>
+
+                <article class="card metric-card">
+                    <small>GASTOS</small>
+                    <strong id="total-gastos">—</strong>
+                </article>
+
+                <article class="card metric-card">
+                    <small>LUCRO LÍQUIDO</small>
+                    <strong id="lucro-liquido">—</strong>
+                </article>
+
+                <article class="card metric-card">
+                    <small>KM RODADOS</small>
+                    <strong id="km-rodados">—</strong>
+                </article>
+            </section>
+
+            <section class="card">
+                <h2>Resumo do período</h2>
+
+                <div class="lista">
+                    <div class="linha-relatorio">
+                        <span>Total de dias trabalhados</span>
+                        <strong id="dias-trabalhados">—</strong>
+                    </div>
+
+                    <div class="linha-relatorio">
+                        <span>Média de ganhos por dia</span>
+                        <strong id="media-ganhos">—</strong>
+                    </div>
+
+                    <div class="linha-relatorio">
+                        <span>Média de gastos por dia</span>
+                        <strong id="media-gastos">—</strong>
+                    </div>
+
+                    <div class="linha-relatorio">
+                        <span>Lucro médio por dia</span>
+                        <strong id="media-lucro">—</strong>
+                    </div>
+
+                    <div class="linha-relatorio">
+                        <span>Custo por km</span>
+                        <strong id="custo-km">—</strong>
+                    </div>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <script src="js/app.js"></script>
+    <script src="js/relatorio.js"></script>
+</body>
+</html>
