@@ -1,14 +1,14 @@
 from fastapi import APIRouter, Depends
 from backend.app.database.db import get_db
 from backend.app.models.motoboy_model import Motoboy
-from backend.app.schermas.moto_scherma import MotoBase,MotoResponse
+from backend.app.schermas.moto_scherma import MotoResponse
 from backend.app.security.depends import get_current_user_id
 from backend.app.service.moto_service import *
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix='/moto',tags=['moto'])
 
-@router.post('/create',response_model=MotoBase)
+@router.post('/create',response_model=MotoResponse)
 def adicionar_moto(
         moto:MotoCreate,
         motoboy:Motoboy = Depends(get_current_user_id),
@@ -16,7 +16,7 @@ def adicionar_moto(
 
    return registra_moto(moto=moto,session=db,motoboy_id=motoboy)
 
-@router.get('/motos')
+@router.get('/motos',response_model=list[MotoResponse])
 async def buscar_motos_motoboy(
         motoboy_id:int = Depends(get_current_user_id),
         db:Session=Depends(get_db)):

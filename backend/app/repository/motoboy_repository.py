@@ -16,7 +16,13 @@ def listar_motoboys(session):
     return session.query(Motoboy).all()
 
 
-def definir_moto_ativa_motoboy(session:Session,motoboy_id:int,moto:Moto):
+def definir_moto_ativa_motoboy(
+    session: Session,
+    motoboy_id: int,
+    moto: Moto,
+    *,
+    commit: bool = True,
+):
     motoboy = session.query(Motoboy).filter(Motoboy.id == motoboy_id).first()
 
     if not motoboy:
@@ -24,8 +30,11 @@ def definir_moto_ativa_motoboy(session:Session,motoboy_id:int,moto:Moto):
 
     motoboy.moto_ativa = moto.id
 
-    session.commit()
-    session.refresh(motoboy)
+    if commit:
+        session.commit()
+        session.refresh(motoboy)
+    else:
+        session.flush()
 
     return motoboy
 

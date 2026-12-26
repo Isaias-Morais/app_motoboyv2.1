@@ -2,7 +2,8 @@ const {
     requisicao: chamarApi,
     mensagemErro: formatarErro,
     moeda: formatarMoeda,
-    numero: formatarNumero
+    numero: formatarNumero,
+    dataLocalHoje
 } = window.MotoboyApi;
 
 const mensagem = document.getElementById("mensagem-dashboard");
@@ -56,7 +57,7 @@ function renderizarGastosRecentes(abastecimentos, manutencoes) {
     });
 }
 
-chamarApi("/dashboard/resumo")
+chamarApi(`/dashboard/resumo?data=${encodeURIComponent(dataLocalHoje())}`)
     .then((dados) => {
         document.getElementById("lucro-liquido").textContent =
             formatarMoeda(dados.lucro_liquido);
@@ -79,17 +80,14 @@ chamarApi("/dashboard/resumo")
         mensagem.classList.add("status--erro");
     });
 
-Promise.allSettled([
+Promise.all([
     chamarApi("/abastecimento/list"),
     chamarApi("/manutencao/list")
-]).then((resultados) => {
-    renderizarGastosRecentes(
-        resultados[0].status === "fulfilled" ? resultados[0].value : [],
-        resultados[1].status === "fulfilled" ? resultados[1].value : []
-    );
-}).catch(() => {
+]).then(([abastecimentos, manutencoes]) => {
+    renderizarGastosRecentes(abastecimentos, manutencoes);
+}).catch((erro) => {
     const falha = document.createElement("p");
     falha.className = "status status--erro";
-    falha.textContent = "Não foi possível carregar os gastos.";
+    falha.textContent = formatarErro(erro);
     listaGastos.replaceChildren(falha);
 });

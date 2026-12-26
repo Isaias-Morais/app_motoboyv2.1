@@ -99,23 +99,29 @@ security/
 
 ## 🧮 Lógica de Cálculo
 
+A API oferece duas visões financeiras complementares, com precisão decimal (`Decimal` com arredondamento `ROUND_HALF_UP`):
+
 ### Quilometragem rodada
 
 ```
 KM rodado = KM final - KM inicial
 ```
 
-### Custo combustível por KM
+### Resumo diário (`GET /dashboard/resumo`) — rateio estimado (média móvel de 30 dias)
+
+Usa **rateio estimado** com base na média móvel dos últimos **30 dias** até a data de referência (hoje em `America/Sao_Paulo`, ou a query `?data=AAAA-MM-DD`):
 
 ```
-Combustível por KM = valor gasto / KM percorrido
+custo por km = gastos dos últimos 30 dias / km rodados nos últimos 30 dias
+lucro líquido estimado = ganho bruto do dia - (km do dia × custo por km)
 ```
 
-### Lucro líquido
+### Relatório por período (`GET /dashboard/relatorio`) — caixa realizado
+
+Usa **caixa realizado** com base exclusivamente nos registros efetuados dentro do intervalo selecionado:
 
 ```
-Lucro líquido =
-ganho bruto - (combustível + manutenção)
+lucro líquido realizado = soma dos ganhos - (soma de abastecimentos + soma de manutenções)
 ```
 
 ---

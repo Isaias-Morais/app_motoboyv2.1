@@ -1,5 +1,6 @@
 from datetime import date
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.app.models.manutencao_model import Manutencao
@@ -20,17 +21,11 @@ def buscar_manutencao(session:Session,moto_id:int,id:int):
 def listar_manutencao(session:Session,moto_id:int):
     manutencoes =  session.query(Manutencao).filter(Manutencao.moto_id == moto_id).all()
 
-    if not manutencoes:
-        return None
-
     return manutencoes
 
 
 def listar_manutencao_data(session:Session,moto_id:int,data:date):
     manutencoes =  session.query(Manutencao).filter(Manutencao.moto_id == moto_id, Manutencao.data_manutencao == data).all()
-
-    if not manutencoes:
-        return None
 
     return manutencoes
 
@@ -47,34 +42,54 @@ def listar_manutencoes_periodo(session: Session, moto_id: int, data_inicio: date
     )
 
 
-def buscar_quilometragem_manutencao_posterior(session:Session,moto_id:int,data:date):
-
-    registro:Manutencao = session.query(
-        Manutencao
-    ).filter(
+def buscar_quilometragem_manutencao_posterior(
+    session: Session,
+    moto_id: int,
+    data: date,
+    *,
+    excluir_id: int | None = None,
+):
+    query = session.query(Manutencao).filter(
         Manutencao.moto_id == moto_id,
-        Manutencao.data_manutencao > data
-    ).order_by(
-        Manutencao.data_manutencao.asc()
+        Manutencao.data_manutencao > data,
+    )
+    if excluir_id is not None:
+        query = query.filter(Manutencao.id != excluir_id)
+
+    return query.order_by(
+        Manutencao.data_manutencao.asc(),
+        Manutencao.quilometragem_manutencao.asc(),
+        Manutencao.id.asc(),
     ).first()
 
-    if not registro:
-        return None
 
-    return registro
-
-
-def buscar_quilometragem_manutencao_anterior(session:Session, moto_id: int, data: date):
-    registro: Manutencao = session.query(
-        Manutencao
-    ).filter(
+def buscar_quilometragem_manutencao_anterior(
+    session: Session,
+    moto_id: int,
+    data: date,
+    *,
+    excluir_id: int | None = None,
+):
+    query = session.query(Manutencao).filter(
         Manutencao.moto_id == moto_id,
-        Manutencao.data_manutencao < data
-    ).order_by(
-        Manutencao.data_manutencao.desc()
+        Manutencao.data_manutencao < data,
+    )
+    if excluir_id is not None:
+        query = query.filter(Manutencao.id != excluir_id)
+
+    return query.order_by(
+        Manutencao.data_manutencao.desc(),
+        Manutencao.quilometragem_manutencao.desc(),
+        Manutencao.id.desc(),
     ).first()
 
-    if not registro:
-        return None
 
-    return registro
+def buscar_maior_quilometragem_manutencao(
+    session: Session,
+    moto_id: int,
+) -> int | None:
+    return (
+        session.query(func.max(Manutencao.quilometragem_manutencao))
+        .filter(Manutencao.moto_id == moto_id)
+        .scalar()
+    )

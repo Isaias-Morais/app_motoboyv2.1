@@ -5,6 +5,7 @@ from backend.app.service.motoboy_service import buscar_motoboy_service
 from backend.app.repository.motoboy_repository import busca_motoboy_id,definir_moto_ativa_motoboy
 from backend.app.models.moto_model import Moto
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from backend.app.repository.moto_repository import *
 
 
@@ -23,12 +24,27 @@ def registra_moto(moto:MotoCreate,session:Session,motoboy_id:int):
         motoboy_id=motoboy_id
     )
 
-    salvar_objeto(session,moto)
+    try:
+        salvar_objeto(session, moto, commit=False)
 
-    # A primeira moto cadastrada é a moto usada pelo painel e pelos registros.
-    motoboy = busca_motoboy_id(session=session, motoboy_id=motoboy_id)
-    if motoboy and motoboy.moto_ativa is None:
-        definir_moto_ativa_motoboy(session=session, motoboy_id=motoboy_id, moto=moto)
+        # A primeira moto cadastrada é a moto usada pelo painel e pelos registros.
+        motoboy = busca_motoboy_id(session=session, motoboy_id=motoboy_id)
+        if motoboy and motoboy.moto_ativa is None:
+            definir_moto_ativa_motoboy(
+                session=session,
+                motoboy_id=motoboy_id,
+                moto=moto,
+                commit=False,
+            )
+
+        session.commit()
+        session.refresh(moto)
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409, detail='erro de integridade ao registrar moto')
+    except Exception:
+        session.rollback()
+        raise
 
     return moto
 
@@ -65,7 +81,12 @@ def atualizar_moto_service(session:Session,motoboy_id:int,moto_id:int,moto_updat
 
     moto = busca_moto_id_service(session=session,motoboy_id=motoboy_id,moto_id=moto_id)
 
-    return atualizar_objeto(session=session,objeto=moto,dados=moto_update)
+    return atualizar_objeto(
+        session=session,
+        objeto=moto,
+        dados=moto_update,
+        campos_permitidos={"marca", "modelo", "ano"},
+    )
 
 
 def deletar_moto_service(session:Session,moto_id:int,motoboy_id:int):

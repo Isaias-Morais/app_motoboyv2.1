@@ -7,3 +7,6 @@ def gerar_hash(senha:str) -> str:
 
 def verificar_senha(senha:str,hash:str) ->bool:
     return pwd_context.verify(senha, hash)
+
+
+DUMMY_HASH = gerar_hash("dummy-password-for-timing-mitigation")

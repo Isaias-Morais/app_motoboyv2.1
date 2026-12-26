@@ -16,6 +16,13 @@ const tokenSalvo = () =>
     sessionStorage.getItem("access_token") ||
     sessionStorage.getItem("token");
 
+const dataLocalHoje = (referencia = new Date()) => {
+    const ano = referencia.getFullYear();
+    const mes = String(referencia.getMonth() + 1).padStart(2, "0");
+    const dia = String(referencia.getDate()).padStart(2, "0");
+    return `${ano}-${mes}-${dia}`;
+};
+
 const mensagemErro = (erro) => {
     if (erro instanceof TypeError) {
         return "Não foi possível conectar à API. Confira sua conexão.";
@@ -56,6 +63,7 @@ window.MotoboyApi = {
     baseUrl: API_BASE_URL,
     requisicao,
     mensagemErro,
+    dataLocalHoje,
     moeda: (valor) => new Intl.NumberFormat("pt-BR", {
         style: "currency",
         currency: "BRL"

@@ -1,11 +1,12 @@
 from fastapi import HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.models.motoboy_model import Motoboy
 from backend.app.repository.base_repository import salvar_objeto, atualizar_objeto
 from backend.app.repository.moto_repository import busca_moto
-from backend.app.security.hash import gerar_hash, verificar_senha
+from backend.app.security.hash import DUMMY_HASH, gerar_hash, verificar_senha
 from backend.app.security.jwt import criar_token
 from backend.app.repository.motoboy_repository import (
     busca_motoboy_id,
@@ -24,31 +25,51 @@ def registrar_motoboy(session:Session,motoboy:MotoboyCreate):
     if not motoboy:
         raise HTTPException(status_code=404,detail='usuario nao passado de maneira correta')
 
-    if not motoboy.idade >=18:
-        raise HTTPException(status_code=403,detail='idade isuficiente')
+    if motoboy.idade is None or motoboy.idade < 18:
+        raise HTTPException(status_code=403,detail='idade insuficiente')
 
-    if consultar_motoboy_email(session,motoboy.email):
+    email = motoboy.email.strip().lower()
+    nome = motoboy.nome.strip()
+
+    if consultar_motoboy_email(session, email):
         raise HTTPException(status_code=409,detail="Já existe um motoboy cadastrado com este e-mail.")
 
     motoboy_db = Motoboy(
-        nome=motoboy.nome,
+        nome=nome,
         idade=motoboy.idade,
-        email=motoboy.email,
+        email=email,
         senha=gerar_hash(motoboy.senha)
     )
 
-    return salvar_objeto(session, motoboy_db)
+    try:
+        return salvar_objeto(session, motoboy_db)
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Já existe um motoboy cadastrado com este e-mail.",
+        )
 
 
 
 def login_user(user: OAuth2PasswordRequestForm,session:Session):
-    usuario = consultar_motoboy_email(session, user.username)
+    email = (user.username or "").strip().lower()
+    usuario = consultar_motoboy_email(session, email)
 
     if not usuario:
-        raise HTTPException(status_code=404,detail='credenciais invalidas')
+        verificar_senha(user.password, DUMMY_HASH)
+        raise HTTPException(
+            status_code=401,
+            detail="Credenciais inválidas",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
-    if not verificar_senha(user.password,usuario.senha):
-        raise HTTPException(status_code=404,detail='credenciais invalidas')
+    if not verificar_senha(user.password, usuario.senha):
+        raise HTTPException(
+            status_code=401,
+            detail="Credenciais inválidas",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     token = criar_token({'sub': str(usuario.id)})
     return {
@@ -95,7 +116,31 @@ def atualizar_dados_motoboy(session:Session,motoboy_id:int,motoboy_update:Motobo
 
     motoboy: Motoboy = buscar_motoboy_service(session=session, motoboy_id=motoboy_id)
 
-    return atualizar_objeto(session=session,objeto=motoboy,dados=motoboy_update)
+    email = motoboy_update.email.strip().lower()
+    nome = motoboy_update.nome.strip()
+
+    existente = consultar_motoboy_email(session, email)
+    if existente and existente.id != motoboy.id:
+        raise HTTPException(
+            status_code=409,
+            detail="Já existe um motoboy cadastrado com este e-mail.",
+        )
+
+    dados_normalizados = motoboy_update.model_copy(update={"email": email, "nome": nome})
+
+    try:
+        return atualizar_objeto(
+            session=session,
+            objeto=motoboy,
+            dados=dados_normalizados,
+            campos_permitidos={"nome", "email", "idade"},
+        )
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Já existe um motoboy cadastrado com este e-mail.",
+        )
 
 
 
@@ -103,13 +148,29 @@ def atualizar_senha_motoboy_service(session:Session,motoboy_id:int,motoboy_updat
 
     motoboy: Motoboy = buscar_motoboy_service(session=session, motoboy_id=motoboy_id)
 
-    if not verificar_senha(senha=motoboy_update.senha_atual,hash=motoboy.senha):
-        raise HTTPException(status_code=401,detail='senha atual invalida')
+    if not verificar_senha(senha=motoboy_update.senha_atual, hash=motoboy.senha):
+        raise HTTPException(
+            status_code=401,
+            detail="Senha atual inválida",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     if motoboy_update.senha_atual == motoboy_update.senha_nova:
-        raise HTTPException(status_code=403,detail='senha não pode ser igual a anterior')
+        raise HTTPException(
+            status_code=400,
+            detail="A nova senha não pode ser igual à anterior",
+        )
 
-    return atualizar_objeto(session=session,objeto=motoboy,dados=motoboy_update)
+    motoboy.senha = gerar_hash(motoboy_update.senha_nova)
+
+    try:
+        session.commit()
+        session.refresh(motoboy)
+    except Exception:
+        session.rollback()
+        raise
+
+    return motoboy
 
 
 

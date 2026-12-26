@@ -7,7 +7,7 @@ from backend.app.service.dia_de_trabalho_service import *
 
 router = APIRouter(prefix="/dia_de_trabalhada",tags=["dia_de_trabalhada"])
 
-@router.post('/create',response_model=DiaDeTrabalhoCreate)
+@router.post('/create',response_model=DiaDeTrabalhoResponse)
 def registrar_dia_de_trabalho(
         dia_de_trabalhado:DiaDeTrabalhoCreate,
         db:Session = Depends(get_db),
@@ -33,7 +33,7 @@ def buscar_dia_de_trabalho_data(
     return dia_de_trabalho_service(session=db, motoboy_id=motoboy_id, data=data)
 
 
-@router.patch('/update',response_model=DiaDeTrabalhoUpdate)
+@router.patch('/update',response_model=DiaDeTrabalhoResponse)
 def atualizar_dia_de_trabalho(
         id:int,
         dia_de_trabalhado_update:DiaDeTrabalhoUpdate,

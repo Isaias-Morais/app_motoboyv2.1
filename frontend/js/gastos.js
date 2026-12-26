@@ -1,4 +1,4 @@
-const { requisicao: chamarApi, mensagemErro: formatarErro, moeda: formatarMoeda } = window.MotoboyApi;
+const { requisicao: chamarApi, mensagemErro: formatarErro, moeda: formatarMoeda, dataLocalHoje } = window.MotoboyApi;
 const form = document.getElementById("form-gasto");
 const tipo = document.getElementById("tipo");
 const mensagem = document.getElementById("mensagem-gasto");
@@ -47,12 +47,15 @@ function renderizarGastos(abastecimentos, manutencoes) {
     });
 }
 async function carregarGastos() {
-    const resultados = await Promise.allSettled([chamarApi("/abastecimento/list"), chamarApi("/manutencao/list")]);
-    renderizarGastos(resultados[0].status === "fulfilled" ? resultados[0].value : [], resultados[1].status === "fulfilled" ? resultados[1].value : []);
+    const [abastecimentos, manutencoes] = await Promise.all([
+        chamarApi("/abastecimento/list"),
+        chamarApi("/manutencao/list")
+    ]);
+    renderizarGastos(abastecimentos, manutencoes);
 }
 tipo.addEventListener("change", atualizarTipo);
 atualizarTipo();
-campoData.value = new Date().toISOString().slice(0, 10);
+campoData.value = dataLocalHoje();
 form.addEventListener("submit", async (evento) => {
     evento.preventDefault();
     const abastecimento = tipo.value === "abastecimento";
@@ -62,7 +65,7 @@ form.addEventListener("submit", async (evento) => {
     try {
         const corpo = abastecimento ? { data: campoData.value, posto: document.getElementById("posto").value, litros: Number(document.getElementById("litros").value), valor, tanque_completo: document.getElementById("tanque-completo").checked, quilometragem_abastecimento: quilometragem } : { data_manutencao: campoData.value, tipo: "Manutenção", descricao: document.getElementById("descricao").value, valor, quilometragem_manutencao: quilometragem };
         await chamarApi(abastecimento ? "/abastecimento/create" : "/manutencao/create", { method: "POST", body: JSON.stringify(corpo) });
-        mensagem.textContent = "Gasto registrado com sucesso."; form.reset(); tipo.value = abastecimento ? "abastecimento" : "manutencao"; campoData.value = new Date().toISOString().slice(0, 10); atualizarTipo(); await carregarGastos();
+        mensagem.textContent = "Gasto registrado com sucesso."; form.reset(); tipo.value = abastecimento ? "abastecimento" : "manutencao"; campoData.value = dataLocalHoje(); atualizarTipo(); await carregarGastos();
     } catch (erro) { mensagem.textContent = formatarErro(erro); mensagem.classList.add("status--erro"); }
     finally { botao.disabled = false; botao.textContent = "REGISTRAR GASTO"; }
 });

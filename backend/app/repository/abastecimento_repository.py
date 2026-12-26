@@ -1,3 +1,4 @@
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from backend.app.models.abastecimento_model import Abastecimento
 from datetime import date
@@ -30,9 +31,6 @@ def historico_abastecimentos(session:Session,moto_id:int):
     ).order_by(
         Abastecimento.data_abastecimento
     ).all()
-
-    if not abastecimentos:
-        return None
 
     return abastecimentos
 
@@ -86,43 +84,60 @@ def abstecimento_por_data(session:Session,moto_id:int,data:date):
         Abastecimento.data_abastecimento == data
     ).all()
 
-    if not abastecimento:
-        return None
-
     return abastecimento
 
 
-def buscar_quilometragem_abastecimento_posterior(session:Session,moto_id:int,data:date):
-
-    registro:Abastecimento = session.query(
-        Abastecimento
-    ).filter(
+def buscar_quilometragem_abastecimento_posterior(
+    session: Session,
+    moto_id: int,
+    data: date,
+    *,
+    excluir_id: int | None = None,
+):
+    query = session.query(Abastecimento).filter(
         Abastecimento.moto_id == moto_id,
-        Abastecimento.data_abastecimento > data
-    ).order_by(
-        Abastecimento.data_abastecimento.asc()
+        Abastecimento.data_abastecimento > data,
+    )
+    if excluir_id is not None:
+        query = query.filter(Abastecimento.id != excluir_id)
+
+    return query.order_by(
+        Abastecimento.data_abastecimento.asc(),
+        Abastecimento.quilometragem_abastecimento.asc(),
+        Abastecimento.id.asc(),
     ).first()
 
-    if not registro:
-        return None
 
-    return registro
-
-
-def buscar_quilometragem_abastecimento_anterior(session: Session, moto_id: int, data: date):
-    registro: Abastecimento = session.query(
-        Abastecimento
-    ).filter(
+def buscar_quilometragem_abastecimento_anterior(
+    session: Session,
+    moto_id: int,
+    data: date,
+    *,
+    excluir_id: int | None = None,
+):
+    query = session.query(Abastecimento).filter(
         Abastecimento.moto_id == moto_id,
-        Abastecimento.data_abastecimento < data
-    ).order_by(
-        Abastecimento.data_abastecimento.desc()
+        Abastecimento.data_abastecimento < data,
+    )
+    if excluir_id is not None:
+        query = query.filter(Abastecimento.id != excluir_id)
+
+    return query.order_by(
+        Abastecimento.data_abastecimento.desc(),
+        Abastecimento.quilometragem_abastecimento.desc(),
+        Abastecimento.id.desc(),
     ).first()
 
-    if not registro:
-        return None
 
-    return registro
+def buscar_maior_quilometragem_abastecimento(
+    session: Session,
+    moto_id: int,
+) -> int | None:
+    return (
+        session.query(func.max(Abastecimento.quilometragem_abastecimento))
+        .filter(Abastecimento.moto_id == moto_id)
+        .scalar()
+    )
 
 
 
